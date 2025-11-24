@@ -232,6 +232,13 @@ std::vector<CTransactionRef> MockMining::getTransactionsByWitnessID(const std::v
     return result;
 }
 
+MemoryLoad MockMining::getMemoryLoad()
+{
+    return {
+        .non_mempool_bytes = 0
+    };
+}
+
 uint64_t MockMining::GetTemplateSeq()
 {
     LOCK(state->m);

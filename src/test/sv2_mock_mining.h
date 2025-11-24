@@ -19,6 +19,8 @@
 #include <sync.h>
 #include <uint256.h>
 
+using interfaces::MemoryLoad;
+
 // Minimal mocks for the Mining IPC interface used by sv2 tests.
 
 struct MockEvent {
@@ -115,6 +117,7 @@ public:
     //! The lookups search txs, the transactions the mock node has in its mempool.
     std::vector<CTransactionRef> getTransactionsByTxID(const std::vector<Txid>&) override;
     std::vector<CTransactionRef> getTransactionsByWitnessID(const std::vector<Wtxid>&) override;
+    MemoryLoad getMemoryLoad() override;
 
     // Accessors for tests (thread-safe)
     uint64_t GetTemplateSeq();

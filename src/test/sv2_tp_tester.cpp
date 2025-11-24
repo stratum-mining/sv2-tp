@@ -77,6 +77,7 @@ public:
         if (m_version == MockNodeVersion::V31) NotImplemented();
         return m_mining->getTransactionsByWitnessID(wtxids);
     }
+    interfaces::MemoryLoad getMemoryLoad() override { NotImplemented(); }
 
 private:
     std::unique_ptr<interfaces::Mining> m_mining;

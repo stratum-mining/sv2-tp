@@ -499,6 +499,70 @@ BOOST_AUTO_TEST_CASE(submit_solution_without_template)
     BOOST_REQUIRE(logs.WaitFor("Template with id=2 is no longer in cache"));
 }
 
+//! Wait until the mock node has seen n submitSolution() calls.
+static bool WaitForSubmitSolutionCalls(TPTester& tester, int n)
+{
+    for (int i = 0; i < 300; ++i) {
+        if (tester.m_state->submit_solution_calls == n) return true;
+        UninterruptibleSleep(std::chrono::milliseconds{10});
+    }
+    return false;
+}
+
+// A SubmitSolution sent by a client reaches the node with the client's header
+// fields and coinbase. If the length of its coinbase_tx is longer than the
+// transaction, it is logged and dropped, and the connection stays up.
+BOOST_AUTO_TEST_CASE(submit_solution_over_the_wire)
+{
+    Sv2LogCapture logs;
+    TPTester tester{};
+    tester.handshake();
+    tester.SendSetupConnection();
+    tester.SendCoinbaseOutputConstraints();
+    const uint64_t template_id{tester.ReceiveTemplatePair()};
+
+    CMutableTransaction coinbase{*MakeDummyTx()};
+    coinbase.nLockTime = 0x01020304;
+    DataStream tx_stream{};
+    tx_stream << TX_WITH_WITNESS(coinbase);
+    std::vector<uint8_t> tx_bytes(tx_stream.size());
+    std::transform(tx_stream.begin(), tx_stream.end(), tx_bytes.begin(), [](std::byte b) { return uint8_t(b); });
+
+    const auto send_solution{[&](const std::vector<uint8_t>& coinbase_tx) {
+        DataStream ss{};
+        ss << template_id << uint32_t{0x20000004} << uint32_t{1700000123} << uint32_t{0xdeadbeef}
+           << Using<node::Sv2Bytes64KFormatter>(coinbase_tx);
+        std::vector<uint8_t> bytes(ss.size());
+        std::transform(ss.begin(), ss.end(), bytes.begin(), [](std::byte b) { return uint8_t(b); });
+        node::Sv2NetMsg msg{node::Sv2MsgType::SUBMIT_SOLUTION, std::move(bytes)};
+        tester.receiveMessage(msg);
+    }};
+
+    BOOST_TEST_MESSAGE("A coinbase_tx length that does not match the transaction is not submitted");
+    std::vector<uint8_t> padded{tx_bytes};
+    padded.push_back(0x00);
+    send_solution(padded);
+    BOOST_REQUIRE(logs.WaitFor("Received invalid SubmitSolution message from client id=0"));
+    BOOST_CHECK_EQUAL(tester.m_state->submit_solution_calls.load(), 0);
+    BOOST_CHECK_EQUAL(tester.m_tp->ConnectedClientCount(), 1U);
+
+    BOOST_TEST_MESSAGE("A well-formed SubmitSolution is submitted to the node");
+    send_solution(tx_bytes);
+    BOOST_REQUIRE(WaitForSubmitSolutionCalls(tester, 1));
+    const auto block_template{WITH_LOCK(tester.m_tp->m_tp_mutex, return tester.m_tp->GetBlockTemplates().at(template_id).second)};
+    const CBlock block{block_template->getBlock()};
+    BOOST_CHECK_EQUAL(block.nVersion, 0x20000004);
+    BOOST_CHECK_EQUAL(block.nTime, 1700000123U);
+    BOOST_CHECK_EQUAL(block.nNonce, 0xdeadbeefU);
+    BOOST_REQUIRE(!block.vtx.empty());
+    BOOST_CHECK(block.vtx[0]->GetHash() == CTransaction{coinbase}.GetHash());
+    BOOST_CHECK_EQUAL(tester.m_state->submit_solution_calls.load(), 1);
+
+    // Let the sv2-saveblk thread finish, it uses the IPC connection.
+    UninterruptibleSleep(std::chrono::milliseconds{1000});
+    tester.m_mining_control->Shutdown();
+}
+
 //! Wait until the template provider has flagged every client for disconnection.
 static bool WaitForNoConnectedClients(TPTester& tester)
 {

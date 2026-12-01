@@ -8,10 +8,14 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
+
+# The development authority that issued the pool's certificate in stratum_v2_pool-regtest.toml.in
+POOL_AUTHORITY_KEY = "9auqWEzQDVyd2oe1JVGFLMLHZtCo2FFqZwtKA5gd9xbuEu7PH72"
 
 
 class Scenario:
@@ -131,14 +135,20 @@ class Scenario:
         self.rpc("createwallet", "miner")
         address = self.rpc("-rpcwallet=miner", "getnewaddress")
         self.rpc("generatetoaddress", 17, address)
+        # The pool pins the authority key sv2-tp generated and printed at startup.
+        tp_key = re.search(r"Template Provider authority key: (\w+)",
+                           (self.logs / "sv2-tp.log").read_text(encoding="utf-8", errors="replace"))
+        assert tp_key, "sv2-tp did not print its authority key"
         config = self.root / "pool-regtest.toml"
         config.write_text(
             (fixtures / "stratum_v2_pool-regtest.toml.in").read_text(encoding="utf-8")
-            .replace("REPLACE_WITH_REGTEST_ADDRESS", address), encoding="utf-8",
+            .replace("REPLACE_WITH_REGTEST_ADDRESS", address)
+            .replace("REPLACE_WITH_TP_AUTHORITY_KEY", tp_key.group(1)), encoding="utf-8",
         )
         pool = self.start("pool", self.args.pool, "-c", config)
         time.sleep(5)
         miner = self.start("mining-device", self.args.miner, "--address-pool", "127.0.0.1:33333",
+                           "--pubkey-pool", POOL_AUTHORITY_KEY,
                            "--nominal-hashrate-multiplier", "0.01", "--cores", "1")
         self.wait_until(lambda: self.rpc("getblockcount") > 17,
                         [self.backend, provider, pool, miner], "an SRI-mined block", timeout=180)

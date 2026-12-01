@@ -1,6 +1,8 @@
+# Development credentials from sv2-apps' example configs: a throwaway static key and a
+# certificate from the development authority, whose secret key is public.
+static_private_key = "2Zdzjqd9c7EB4C9FBuqyDNzErruL4DNrJHoL5jhdE6QVArUTR8"
+certificate = "11HpWbvGUzBwSTTVZMX6Dc1bVAupxFfvzkFqWfcQzXwVWWeCFQ6rQTDtrNbv4ncSx11gBb1trRbuhuCuXNptqbQBHnyx4VJKULV9e4AWew"
 authority_public_key = "9auqWEzQDVyd2oe1JVGFLMLHZtCo2FFqZwtKA5gd9xbuEu7PH72"
-authority_secret_key = "mkDLTBBRxdBv998612qipDYoTK3YUrqLe8uWw7gu3iXbSrn2n"
-cert_validity_sec = 3600
 listen_address = "127.0.0.1:33333"
 coinbase_reward_script = "addr(REPLACE_WITH_REGTEST_ADDRESS)"
 server_id = 1
@@ -10,3 +12,4 @@ share_batch_size = 10
 
 [template_provider_type.Sv2Tp]
 address = "127.0.0.1:18447"
+public_key = "REPLACE_WITH_TP_AUTHORITY_KEY"

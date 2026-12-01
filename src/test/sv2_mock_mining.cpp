@@ -232,6 +232,12 @@ std::vector<CTransactionRef> MockMining::getTransactionsByWitnessID(const std::v
     return result;
 }
 
+MemoryLoad MockMining::getMemoryLoad()
+{
+    LOCK(state->m);
+    return state->memory_load;
+}
+
 uint64_t MockMining::GetTemplateSeq()
 {
     LOCK(state->m);
@@ -298,6 +304,11 @@ void MockMining::TriggerNewTip()
     state->chain.height++;
     state->chain.prev_hash = HashFromHeight(state->chain.height);
     state->cv.notify_all();
+}
+void MockMining::SetMemoryLoad(uint64_t non_mempool_bytes)
+{
+    LOCK(state->m);
+    state->memory_load = {.non_mempool_bytes = non_mempool_bytes};
 }
 void MockMining::Shutdown()
 {
